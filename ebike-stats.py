@@ -49,7 +49,7 @@ for fn in sys.argv:
 					# intervals. A time difference > 1000 indicates the bike
 					# was stopped for all but 1 second of that time, so ignore
 					# the actual difference in the time stamps.
-					moving = moving + 1000
+					moving += 1000
 							
 					# capture assisted riding.
 					if message.ebike_assist_mode > 0:
@@ -57,10 +57,11 @@ for fn in sys.argv:
 						if assistmode == 0:
 							assistmode = 1
 							assiststart = message
+						assisttime += 1000 # MWH
 					elif assistmode != 0:
 						# Toggle assist mode off again. Calculate the
 						# time and distance 
-						assisttime += (message.timestamp - assiststart.timestamp)
+						#assisttime += (message.timestamp - assiststart.timestamp) MWH
 						assistdistance += (message.distance - assiststart.distance)
 						assistmode = 0
 
@@ -71,14 +72,16 @@ for fn in sys.argv:
 							assistclimb += message.altitude - previous.altitude
 		except:
 			# sys.exit("Failed to parse record %i" %(i))
-			# print("Failed to parse record %i" %(i))
+			print("Failed to parse record %i" %(i))
 			pass
 			
 		previous = message
 
 	if assistmode != 0:
 		# The ride ended with assist turned on.
-		assisttime += (message.timestamp - assiststart.timestamp)
+		# Note the assumption that message was the last valid message.
+		# assisttime += (message.timestamp - assiststart.timestamp) MWH
+		assisttime += 1000
 		assistdistance += (message.distance - assiststart.distance)
 		assistmode = 0
 
@@ -105,15 +108,14 @@ for fn in sys.argv:
 	movingsec = movingsec - (movingmin * 60)
 	movingmin = movingmin - (movinghour * 60)
 
-	if (assistdistance != 0):
-		print("%s:\nAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
-			(fn, assisthour, assistmin, assistsec, assisttime / elapsed * 100.0, assistdistance / 1609.340, assistdistance / distance * 100.0))
-	else:
-		print("%s:\nAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = 0 mi (0.0%%)" %
-			(fn, assisthour, assistmin, assistsec, assisttime / elapsed * 100.0))
+	print("%s:\nMoving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
+		(fn,movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
 
-	print("Moving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
-		(movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
+	if (assistdistance != 0):
+		print("Assist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
+			(assisthour, assistmin, assistsec, assisttime / elapsed * 100.0, assistdistance / 1609.340, assistdistance / distance * 100.0))
+	else:
+		print("Assist Time = 00:00:00 (0.0%%), Assist Distance = 0 mi (0.0%%)")
 
 	if (assistclimb != 0):
 		print("Assist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft\n" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
