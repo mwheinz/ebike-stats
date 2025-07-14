@@ -1,8 +1,7 @@
-#!/usr/bin/python3
+#!python3
 
 import sys
 import logging
-import fit_tool
 import pprint
 from math import floor
 from fit_tool.fit_file import FitFile
@@ -72,7 +71,8 @@ for fn in sys.argv:
 							assistclimb += message.altitude - previous.altitude
 		except:
 			# sys.exit("Failed to parse record %i" %(i))
-			print("Failed to parse record %i" %(i))
+			# print("Failed to parse record %i" %(i))
+			pass
 			
 		previous = message
 
@@ -105,8 +105,17 @@ for fn in sys.argv:
 	movingsec = movingsec - (movingmin * 60)
 	movingmin = movingmin - (movinghour * 60)
 
-	print("%s:\nAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
-		(fn, assisthour, assistmin, assistsec, assisttime / elapsed * 100.0, assistdistance / 1609.340, assistdistance / distance * 100.0))
+	if (assistdistance != 0):
+		print("%s:\nAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
+			(fn, assisthour, assistmin, assistsec, assisttime / elapsed * 100.0, assistdistance / 1609.340, assistdistance / distance * 100.0))
+	else:
+		print("%s:\nAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = 0 mi (0.0%%)" %
+			(fn, assisthour, assistmin, assistsec, assisttime / elapsed * 100.0))
+
 	print("Moving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
 		(movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
-	print("Assist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft\n" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
+
+	if (assistclimb != 0):
+		print("Assist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft\n" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
+	else:
+		print("Assist Climb = 0 ft (0.0%%), Total Climb = 0 ft\n")
