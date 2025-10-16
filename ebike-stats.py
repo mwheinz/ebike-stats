@@ -41,35 +41,40 @@ for fn in sys.argv:
 			if not isinstance(message, RecordMessage):
 				continue
 
-			if isinstance(message, RecordMessage):
-				records.append(message)
-
-				if type(previous) != type(None):
-					# Skip over pauses. Samples when moving happen at 1 second
-					# intervals. A time difference > 1000 indicates the bike
-					# was stopped for all but 1 second of that time, so ignore
-					# the actual difference in the time stamps.
+			records.append(message)
+			if type(previous) != type(None):
+				# Skip over pauses. Samples when moving happen at 1 second
+				# intervals. A time difference > 1000 indicates the bike
+				# was stopped for all but 1 second of that time, so ignore
+				# the actual difference in the time stamps.
+				# moving += 1000
+				if (message.timestamp - previous.timestamp) > 1000:
 					moving += 1000
+				else:
+					moving += (message.timestamp - previous.timestamp)
 							
-					# capture assisted riding.
-					if message.ebike_assist_mode > 0:
-						# Toggle assist mode on.
-						if assistmode == 0:
-							assistmode = 1
-							assiststart = message
-						assisttime += 1000 # MWH
-					elif assistmode != 0:
-						# Toggle assist mode off again. Calculate the
-						# time and distance 
-						#assisttime += (message.timestamp - assiststart.timestamp) MWH
-						assistdistance += (message.distance - assiststart.distance)
-						assistmode = 0
+				# capture assisted riding.
+				if message.ebike_assist_mode > 0:
+					# Toggle assist mode on.
+					if assistmode == 0:
+						assistmode = 1
+						assiststart = message
+					if (message.timestamp - previous.timestamp) > 1000:
+						assisttime += 1000
+					else:
+						assisttime += (message.timestamp - previous.timestamp)
+				elif assistmode != 0:
+					# Toggle assist mode off again. Calculate the
+					# time and distance 
+					#assisttime += (message.timestamp - assiststart.timestamp) MWH
+					assistdistance += (message.distance - assiststart.distance)
+					assistmode = 0
 
-					# capture total and assisted hill climbing.
-					if previous.altitude < message.altitude:
-						totalclimb += message.altitude - previous.altitude
-						if (assistmode > 0):
-							assistclimb += message.altitude - previous.altitude
+				# capture total and assisted hill climbing.
+				if previous.altitude < message.altitude:
+					totalclimb += message.altitude - previous.altitude
+					if (assistmode > 0):
+						assistclimb += message.altitude - previous.altitude
 		except:
 			# sys.exit("Failed to parse record %i" %(i))
 			print("Failed to parse record %i" %(i))
@@ -77,7 +82,7 @@ for fn in sys.argv:
 			
 		previous = message
 
-	if assistmode != 0:
+	if (assistmode != 0) and (message.name == "record"):
 		# The ride ended with assist turned on.
 		# Note the assumption that message was the last valid message.
 		# assisttime += (message.timestamp - assiststart.timestamp) MWH

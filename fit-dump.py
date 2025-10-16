@@ -1,9 +1,10 @@
 #!python3
 
 import sys
+import argparse
 import logging
-
-from var_dump import var_dump
+import pprint
+import var_dump
 from math import floor
 from fit_tool.fit_file import FitFile
 from fit_tool.profile.messages.record_message import RecordMessage
@@ -12,18 +13,50 @@ from fit_tool.utils.logging import logger
 
 logger.setLevel(logging.ERROR)
 
-if (len(sys.argv) <= 1) :
-    print("You must provide one or more source files.")
-    exit(-1)
+parser=argparse.ArgumentParser(prog="ebike-stats")
+group = parser.add_mutually_exclusive_group()
+group.add_argument("-l","--listtags",action="store_true",help="List all the tags found in the fit file.")
+group.add_argument("-d","--dump",action="store_true",help="Dumps all the tags found in the fit file.")
+group.add_argument("-t","--tag",help="Search for a specific tag in the file.")
+parser.add_argument("fitfile")
 
-i=0
-for fn in sys.argv:
-	i = i + 1
-	if i <= 1:
-		continue
+args = parser.parse_args()
 
-	app_fit = FitFile.from_file(fn)
+app_fit = FitFile.from_file(args.fitfile)
 
+if args.dump:
+	for record in app_fit.records:
+		message=record.message
+		var_dump.var_dump(message)
+elif args.listtags:
+	dictionary = dict()
+	for record in app_fit.records:
+		message=record.message
+		try:
+			name = message.name
+		except:
+			name = None
+			pass
+		if name != None: 
+			try:
+				count = dictionary[name]
+				dictionary[name] = count + 1
+			except:
+				dictionary[name] = 1
+				pass
+	for k,v in dictionary.items():
+		print("%s:\t%d" % (k,v))
+elif args.tag != None:
+	for record in app_fit.records:
+		message=record.message
+		try:
+			name = message.name
+		except:
+			name = None
+			pass
+		if name == args.tag:
+			var_dump.var_dump(message)
+else:
 	records = []
 	assistmode = 0 
 	assisttime = 0
@@ -35,9 +68,6 @@ for fn in sys.argv:
 
 	previous = None
 	for record in app_fit.records:
-
-		var_dump(record)
-
 		message = record.message
 		i += 1
 
@@ -54,14 +84,14 @@ for fn in sys.argv:
 					# was stopped for all but 1 second of that time, so ignore
 					# the actual difference in the time stamps.
 					moving += 1000
-							
+								
 					# capture assisted riding.
 					if message.ebike_assist_mode > 0:
 						# Toggle assist mode on.
 						if assistmode == 0:
 							assistmode = 1
 							assiststart = message
-						assisttime += 1000 # MWH
+						assisttime += 1000
 					elif assistmode != 0:
 						# Toggle assist mode off again. Calculate the
 						# time and distance 
@@ -75,10 +105,9 @@ for fn in sys.argv:
 						if (assistmode > 0):
 							assistclimb += message.altitude - previous.altitude
 		except:
-			# sys.exit("Failed to parse record %i" %(i))
 			print("Failed to parse record %i" %(i))
 			pass
-			
+					
 		previous = message
 
 	if assistmode != 0:
@@ -113,7 +142,7 @@ for fn in sys.argv:
 	movingmin = movingmin - (movinghour * 60)
 
 	print("%s:\nMoving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
-		(fn,movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
+		(args.fitfile,movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
 
 	if (assistdistance != 0):
 		print("Assist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
@@ -125,5 +154,3 @@ for fn in sys.argv:
 		print("Assist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft\n" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
 	else:
 		print("Assist Climb = 0 ft (0.0%%), Total Climb = 0 ft\n")
-
-	print("Processed %i records.\n",i)
