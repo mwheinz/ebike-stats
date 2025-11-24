@@ -7,6 +7,7 @@ from math import floor
 from fit_tool.fit_file import FitFile
 from fit_tool.profile.messages.record_message import RecordMessage
 from fit_tool.profile.messages.record_message import DefinitionMessage
+from fit_tool.profile.messages.session_message import SessionMessage
 from fit_tool.utils.logging import logger
 
 logger.setLevel(logging.ERROR)
@@ -30,12 +31,33 @@ for fn in sys.argv:
 	assistclimb = 0
 	totalclimb = 0
 	moving = 0
-	i = 0
+
+	print("\n%s:" % (fn))
 
 	previous = None
 	for record in app_fit.records:
 		message = record.message
-		i += 1
+
+		if isinstance(message, SessionMessage):
+			selapsedtime = message.total_elapsed_time
+			selapsedmin = floor(selapsedtime / 60)
+			selapsedhour = floor(selapsedmin / 60)
+			selapsedsec = selapsedtime - (selapsedmin * 60)
+			selapsedmin = selapsedmin - (selapsedhour * 60)
+
+			stimertime = message.total_timer_time
+			stimermin = floor(stimertime / 60)
+			stimerhour = floor(stimermin / 60)
+			stimersec = stimertime - (stimermin * 60)
+			stimermin = stimermin - (stimerhour * 60)
+
+			print("Session data:")
+			print("\tMoving Time = %02i:%02i:%02i, Elapsed Time: %02i:%02i:%02i, Total Distance = %3.2F mi" %
+				 (stimerhour, stimermin, stimersec,
+				  selapsedhour, selapsedmin, selapsedsec,
+				  message.total_distance / 1609.340))
+
+			print("\tTotal Climb = %6.2f ft" % (message.total_ascent * 3.28084))
 
 		try:
 			if not isinstance(message, RecordMessage):
@@ -54,7 +76,7 @@ for fn in sys.argv:
 					moving += (message.timestamp - previous.timestamp)
 							
 				# capture assisted riding.
-				if message.ebike_assist_mode > 0:
+				if isinstance(message.ebike_assist_mode,int) and message.ebike_assist_mode > 0:
 					# Toggle assist mode on.
 					if assistmode == 0:
 						assistmode = 1
@@ -77,7 +99,7 @@ for fn in sys.argv:
 						assistclimb += message.altitude - previous.altitude
 		except:
 			# sys.exit("Failed to parse record %i" %(i))
-			print("Failed to parse record %i" %(i))
+			print("Failed to parse record %i, type %s" %(i), type(message))
 			pass
 			
 		previous = message
@@ -113,16 +135,17 @@ for fn in sys.argv:
 	movingsec = movingsec - (movingmin * 60)
 	movingmin = movingmin - (movinghour * 60)
 
-	print("%s:\nMoving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
-		(fn,movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
+	print("Derived data:")
+	print("\tMoving Time = %02i:%02i:%02i, Elapsed Time = %02i:%02i:%02i, Total Distance = %3.2F mi" %
+		(movinghour, movingmin, movingsec, elapsedhour, elapsedmin, elapsedsec, distance / 1609.340))
 
 	if (assistdistance != 0):
-		print("Assist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
+		print("\tAssist Time = %02i:%02i:%02i (%3.2f%%), Assist Distance = %3.2f mi (%3.2f%%)" %
 			(assisthour, assistmin, assistsec, assisttime / elapsed * 100.0, assistdistance / 1609.340, assistdistance / distance * 100.0))
 	else:
-		print("Assist Time = 00:00:00 (0.0%%), Assist Distance = 0 mi (0.0%%)")
+		print("\tAssist Time = 00:00:00 (0.0%%), Assist Distance = 0 mi (0.0%%)")
 
 	if (assistclimb != 0):
-		print("Assist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft\n" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
+		print("\tAssist Climb = %6.2f ft (%3.2f%%), Total Climb = %6.2f ft" % ((assistclimb * 3.28084), (assistclimb/totalclimb * 100.0), (totalclimb * 3.28084)))
 	else:
-		print("Assist Climb = 0 ft (0.0%%), Total Climb = 0 ft\n")
+		print("\tAssist Climb = 0 ft (0.0%%), Total Climb = 0 ft")
